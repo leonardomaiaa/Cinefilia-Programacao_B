@@ -45,11 +45,11 @@ document.addEventListener("error", (e) => {
 
 function renderNav() {
   const u = store.user, here = location.hash || "#/";
-  const a = (h, t) => `<a href="${h}" class="${here.startsWith(h) && h !== "#/" ? "on" : ""}">${t}</a>`;
+  const a = (h, t) => `<a href="${h}" class="${(h === "#/" ? here === "#/" : here.startsWith(h)) ? "on" : ""}">${t}</a>`;
   $("#nav").innerHTML = a("#/", "Filmes") + (u
-    ? a("#/diario", "Meu diário") + a("#/listas", "Listas") +
-      `<span class="mu sm">${esc(u.name)}${u.is_admin ? " (admin)" : ""}</span><button class="btn link" data-act="logout">Sair</button>`
-    : a("#/entrar", "Entrar") + `<a class="btn" href="#/cadastro">Criar conta</a>`);
+    ? a("#/diario", "Diário") + a("#/listas", "Listas") +
+      `<span class="nav-user">${esc(u.name)}${u.is_admin ? " · admin" : ""}</span><button class="btn link" data-act="logout">Sair</button>`
+    : a("#/entrar", "Entrar") + a("#/cadastro", "Criar conta"));
 }
 
 const reviewCard = (r, { showMovie = false } = {}) => {
@@ -71,18 +71,21 @@ const views = {
   async home() {
     const [movies, reviews] = await Promise.all([api("/movies"), api("/reviews?limit=8")]);
     const admin = store.user?.is_admin;
-    return `<section class="hero"><h1>Seu diário de cinema</h1>
-      <p>Registre o que assistiu, dê uma nota e guarde o que sentiu.</p></section>
+    const featured = movies[0];
+    return `<section class="hero"><div class="hero-copy"><p class="eyebrow">Seu cinema, do seu jeito</p><h1>Todo filme deixa uma história.</h1>
+      <p>Registre o que assistiu, dê uma nota e guarde o que sentiu. Um diário para acompanhar sua vida pelo cinema.</p>
+      <a class="btn" href="${store.user ? "#/diario" : "#/cadastro"}">${store.user ? "Abrir meu diário" : "Começar meu diário"} <span aria-hidden="true">↗</span></a></div>
+      <div class="hero-art"><div class="hero-note"><span>Filme em destaque</span><b>${featured ? esc(featured.title) : "Uma boa história começa aqui"}</b><span>${featured?.release_year ?? "Explore o catálogo"}</span></div></div></section>
       ${admin ? `<details class="card"><summary>Cadastrar filme</summary><form data-form="movie-new">
         <label>ID no TMDB</label><input name="tmdb_id" type="number" required>
         <label>Título</label><input name="title" required>
         <label>Ano de lançamento</label><input name="release_year" type="number" required>
         <label>Link do pôster (opcional)</label><input name="poster_url" type="url">
         <p class="err"></p><button class="btn">Cadastrar filme</button></form></details>` : ""}
-      <h2>Filmes</h2>
-      ${movies.length ? `<div class="grid">${movies.map((m) => `<a class="mv" href="#/filmes/${m.id}">${poster(m)}<h3>${esc(m.title)}</h3><span class="mu sm">${m.release_year ?? ""}</span></a>`).join("")}</div>` : `<p class="mu">Nenhum filme cadastrado ainda.</p>`}
-      <h2>Últimas avaliações</h2>
-      ${reviews.length ? reviews.map((r) => reviewCard(r, { showMovie: true })).join("") : `<p class="mu">Ainda não há avaliações.</p>`}`;
+      <div class="section-head"><h2>Explore filmes</h2>${movies.length ? `<label class="searchbox"><input id="movie-search" type="search" placeholder="Buscar no catálogo" aria-label="Buscar filmes"></label>` : ""}</div>
+      ${movies.length ? `<div class="grid" id="movie-grid">${movies.map((m) => `<a class="mv" data-title="${esc(m.title.toLocaleLowerCase("pt-BR"))}" href="#/filmes/${m.id}">${poster(m)}<h3>${esc(m.title)}</h3><span class="movie-year">${m.release_year ?? ""}</span></a>`).join("")}</div><p class="mu" id="no-movies" hidden>Nenhum filme encontrado.</p>` : `<p class="mu">Nenhum filme cadastrado ainda.</p>`}
+      <div class="section-head"><h2>Da comunidade</h2><span class="mu sm">Avaliações recentes</span></div>
+      ${reviews.length ? `<div class="review-list">${reviews.map((r) => reviewCard(r, { showMovie: true })).join("")}</div>` : `<p class="mu">Ainda não há avaliações.</p>`}`;
   },
 
   async movie(id) {
@@ -242,4 +245,13 @@ document.addEventListener("submit", async (e) => {
   finally { btn.disabled = false; }
 });
 addEventListener("hashchange", route);
+document.addEventListener("input", (e) => {
+  if (e.target.id !== "movie-search") return;
+  const q = e.target.value.trim().toLocaleLowerCase("pt-BR");
+  let count = 0;
+  document.querySelectorAll("#movie-grid .mv").forEach((card) => {
+    const show = card.dataset.title.includes(q); card.hidden = !show; if (show) count++;
+  });
+  const empty = $("#no-movies"); if (empty) empty.hidden = count > 0;
+});
 route();
