@@ -122,4 +122,3 @@ curl -X PUT http://localhost:3000/api/movies/1/poster \
 
 Para o frontend/mobile é indiferente: a API sempre devolve `poster_url` como URL completa e pronta para usar em um `<img>`. As imagens enviadas ficam em `UPLOADS_DIR` e são servidas em `/uploads/posters/...`. O tipo do arquivo é verificado pelo conteúdo (não pela extensão), o nome é aleatório, e o arquivo é apagado ao trocar/remover o pôster ou excluir o filme.
 
-> **Produção:** em hospedagens com disco efêmero (Render, Heroku, Railway etc.) os arquivos enviados somem a cada deploy. Nesse caso, troque a implementação de `backend/src/storage/storage.ts` por S3/Cloudinary/Supabase Storage; o contrato da API (`poster_url`) não muda.
