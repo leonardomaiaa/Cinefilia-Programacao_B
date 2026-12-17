@@ -61,7 +61,7 @@ export async function save(movie: Movie){
 
 export async function change(movie_id: number, movie: Movie){
     const query = `UPDATE movies 
-                   SET tmdb_id = $1, title = $2, release_year = $3, poster_url = $4
+                   SET tmdb_id = $1, title = $2, release_year = $3, poster_url = COALESCE($4, poster_url)
                    WHERE id = $5
                    RETURNING title`;
     const values = [
@@ -92,4 +92,23 @@ export async function remove(movie_id: number){
 
     
     return row.tmdb_id;
+}
+/** Dos IDs informados, retorna apenas os que existem na tabela de filmes. */
+export async function findExistingIds(ids: number[]) {
+    const result = await pool.query(
+        "SELECT id FROM movies WHERE id = ANY($1::int[])",
+        [ids]
+    );
+
+    return result.rows.map((row) => Number(row.id));
+}
+
+/** Define (ou limpa, com null) o pôster de um filme. Retorna false se o filme não existe. */
+export async function setPoster(movie_id: number, poster_url: string | null) {
+    const result = await pool.query(
+        "UPDATE movies SET poster_url = $1 WHERE id = $2",
+        [poster_url, movie_id]
+    );
+
+    return (result.rowCount ?? 0) > 0;
 }

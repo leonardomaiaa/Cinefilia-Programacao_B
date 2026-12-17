@@ -108,6 +108,9 @@ router.post("/api/auth/register", authController.register);
  *                       type: string
  *                       format: email
  *                       example: "joao@email.com"
+ *                     is_admin:
+ *                       type: boolean
+ *                       example: false
  *                 token:
  *                   type: string
  *                   example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."

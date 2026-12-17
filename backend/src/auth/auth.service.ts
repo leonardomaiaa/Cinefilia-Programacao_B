@@ -1,6 +1,7 @@
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
-import * as authRepository from "./auth.repository";
+import * as usersRepository from "../users/users.repository";
+import { parseEmail, parsePassword, requiredString } from "../utils/validation";
 
 export async function register(
     name: string,
@@ -13,16 +14,12 @@ export async function register(
         });
     }
 
-    if (password.length < 8) {
-        throw Object.assign(new Error("A senha deve ter pelo menos 8 caracteres"), {
-            statusCode: 400
-        });
-    }
+    // Validações (nome, e-mail e senha de 8 a 72 bytes)
+    name = requiredString(name, "name");
+    email = parseEmail(email);
+    parsePassword(password);
 
-    email = email.trim().toLowerCase();
-    name = name.trim();
-
-    const existingUser = await authRepository.findByEmail(email);
+    const existingUser = await usersRepository.findByEmail(email);
 
     if (existingUser) {
         throw Object.assign(new Error("E-mail já cadastrado"), {
@@ -32,11 +29,13 @@ export async function register(
 
     const passwordHash = await bcrypt.hash(password, 10);
 
-    return authRepository.create(name, email, passwordHash);
+    // Todo cadastro público cria um usuário comum. Administradores só são
+    // promovidos por outro administrador (PUT /api/users/:id).
+    return usersRepository.create(name, email, passwordHash, false);
 }
 
 export async function login(email: string, password: string) {
-    if (!email || !password) {
+    if (typeof email !== "string" || typeof password !== "string" || !email || !password) {
         throw Object.assign(new Error("Informe e-mail e senha"), {
             statusCode: 400
         });
@@ -44,7 +43,7 @@ export async function login(email: string, password: string) {
 
     email = email.trim().toLowerCase();
 
-    const user = await authRepository.findByEmail(email);
+    const user = await usersRepository.findByEmail(email);
 
     if (!user) {
         throw Object.assign(new Error("E-mail ou senha incorretos"), {
@@ -69,6 +68,8 @@ export async function login(email: string, password: string) {
         throw new Error("JWT_SECRET não configurada");
     }
 
+    // O token só identifica o usuário. O papel de admin é lido do banco a cada
+    // requisição (ver authenticateToken), então não vai dentro do token.
     const token = jwt.sign(
         { id: user.id, email: user.email },
         secret,
@@ -79,7 +80,8 @@ export async function login(email: string, password: string) {
         user: {
             id: user.id,
             name: user.name,
-            email: user.email
+            email: user.email,
+            is_admin: user.is_admin
         },
         token
     };
