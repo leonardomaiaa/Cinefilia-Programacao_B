@@ -12,7 +12,7 @@ async function api(path, { method = "GET", body } = {}) {
   const headers = {};
   if (body) headers["Content-Type"] = "application/json";
   if (store.token) headers.Authorization = "Bearer " + store.token;
-  const res = await fetch("/api" + path, { method, headers, body: body && JSON.stringify(body) });
+  const res = await fetch((window.CINEFILIA_API_ORIGIN || "") + "/api" + path, { method, headers, body: body && JSON.stringify(body) });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     // O backend responde { error: { message } } e, no middleware de auth, { message }
@@ -32,7 +32,7 @@ function toast(msg) {
 const fmtDate = (d) => (d ? d.split("-").reverse().join("/") : "");
 const stars = (n) => "★".repeat(n) + "☆".repeat(5 - n);
 const poster = (m, cls = "") => m.poster_url
-  ? `<img class="poster ${cls}" src="${esc(m.poster_url)}" alt="${esc(m.title)}" loading="lazy">`
+  ? `<img class="poster ${cls}" src="${esc(m.poster_url.startsWith("/uploads/") ? (window.CINEFILIA_API_ORIGIN || "") + m.poster_url : m.poster_url)}" alt="${esc(m.title)}" loading="lazy">`
   : `<div class="poster ${cls}">${esc(m.title)}</div>`;
 // Pôster quebrado (ex.: links de exemplo do seed) vira um cartaz de texto
 document.addEventListener("error", (e) => {
@@ -259,3 +259,4 @@ document.addEventListener("input", (e) => {
   const empty = $("#no-movies"); if (empty) empty.hidden = count > 0;
 });
 route();
+
