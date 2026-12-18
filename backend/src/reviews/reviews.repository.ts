@@ -1,5 +1,6 @@
 import { pool } from "../db";
 import { ReviewRow, ReviewFilters, ReviewUpdate } from "./reviews.entity";
+import type { ReviewStatisticsTotals } from "./reviews.statistics";
 
 // to_char evita que o driver converta a data para Date (e mude o dia por causa do fuso horário)
 const SELECT_REVIEW = `
@@ -45,6 +46,21 @@ export async function findById(id: number) {
     const result = await pool.query(`${SELECT_REVIEW} WHERE r.id = $1`, [id]);
 
     return (result.rows[0] as ReviewRow | undefined) ?? null;
+}
+
+/** Agrega o diário inteiro, sem o limite de paginação da listagem. */
+export async function getStatistics(userId: number) {
+    const result = await pool.query(
+        `SELECT COUNT(*)::int AS total,
+                COUNT(DISTINCT movie_id)::int AS movies_count,
+                COUNT(rating)::int AS rated_count,
+                COALESCE(SUM(rating), 0)::int AS rating_sum,
+                COUNT(*) FILTER (WHERE rating >= 4)::int AS positive_count
+         FROM reviews WHERE user_id = $1`,
+        [userId]
+    );
+
+    return result.rows[0] as ReviewStatisticsTotals;
 }
 
 export async function create(

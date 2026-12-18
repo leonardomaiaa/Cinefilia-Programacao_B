@@ -110,12 +110,16 @@ const views = {
 
   async diary() {
     const u = store.user; if (!u) return redirect("#/entrar");
-    const reviews = await api("/reviews?user_id=" + u.id + "&limit=100");
-    const avg = reviews.length ? (reviews.reduce((s, r) => s + r.rating, 0) / reviews.length).toFixed(1) : "–";
+    const [reviews, stats] = await Promise.all([
+      api("/reviews?user_id=" + u.id + "&limit=100"),
+      api("/reviews/statistics"),
+    ]);
+    const avg = stats.average === null ? "–" : stats.average.toLocaleString("pt-BR");
+    const positive = stats.positivePercentage === null ? "–" : stats.positivePercentage.toLocaleString("pt-BR") + "%";
     const groups = {};
     reviews.forEach((r) => { const k = (r.watched_date || "").slice(0, 7); (groups[k] ||= []).push(r); });
     return `<h1>Diário de ${esc(u.name)}</h1>
-      <div class="stats"><div><b>${reviews.length}</b>filmes assistidos</div><div><b>${avg}</b>nota média</div></div>
+      <div class="stats"><div><b>${stats.moviesCount}</b>filmes assistidos</div><div><b>${avg}</b>nota média</div><div><b>${positive}</b>notas positivas</div></div>
       ${reviews.length ? Object.keys(groups).sort().reverse().map((k) => `<h2>${k ? new Date(k + "-15").toLocaleDateString("pt-BR", { month: "long", year: "numeric" }) : "Sem data"}</h2>${groups[k].map((r) => reviewCard(r, { showMovie: true })).join("")}`).join("")
         : `<p class="mu">Seu diário está vazio. <a href="#/">Escolha um filme</a> para fazer o primeiro registro.</p>`}`;
   },

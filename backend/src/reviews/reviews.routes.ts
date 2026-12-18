@@ -39,6 +39,37 @@ router.get("/api/reviews", reviewsController.list);
 
 /**
  * @swagger
+ * /api/reviews/statistics:
+ *   get:
+ *     summary: Calcula as estatísticas do diário do usuário autenticado
+ *     tags: [Reviews]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Total de avaliações, filmes distintos, média e percentual de notas 4 ou 5
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 total:
+ *                   type: integer
+ *                 moviesCount:
+ *                   type: integer
+ *                 average:
+ *                   type: number
+ *                   nullable: true
+ *                 positivePercentage:
+ *                   type: number
+ *                   nullable: true
+ *       401:
+ *         $ref: '#/components/responses/Unauthorized'
+ */
+router.get("/api/reviews/statistics", authenticateToken, reviewsController.statistics);
+
+/**
+ * @swagger
  * /api/reviews/{id}:
  *   get:
  *     summary: Retorna uma avaliação

@@ -2,6 +2,7 @@ import { HttpError } from "../errors/httpError";
 import { AuthUser } from "../users/users.entity";
 import * as moviesRepository from "../movies/movies.repository";
 import * as reviewsRepository from "./reviews.repository";
+import { calculateStatistics } from "./reviews.statistics";
 import { ReviewFilters, ReviewUpdate } from "./reviews.entity";
 import {
     optionalString,
@@ -14,6 +15,11 @@ const MAX_REVIEW_TEXT = 10000;
 
 export async function list(filters: ReviewFilters) {
     return reviewsRepository.findAll(filters);
+}
+
+/** Calcula as estatísticas do diário do usuário autenticado. */
+export async function getStatistics(userId: number) {
+    return calculateStatistics(await reviewsRepository.getStatistics(userId));
 }
 
 export async function getById(id: number) {

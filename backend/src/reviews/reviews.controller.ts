@@ -110,6 +110,14 @@ export async function list(req: Request, res: Response, next: NextFunction) {
     }
 }
 
+export async function statistics(req: Request, res: Response, next: NextFunction) {
+    try {
+        res.json(await reviewsService.getStatistics(getAuthUser(req).id));
+    } catch (error) {
+        next(error);
+    }
+}
+
 export async function getById(req: Request, res: Response, next: NextFunction) {
     try {
         const review = await reviewsService.getById(parseId(req.params.id, "ID da avaliação"));
