@@ -1,6 +1,8 @@
-# Cinefilia — frontend mobile
+# Cinefilia — frontend web
 
-Interface responsiva para celular e desktop, feita em JavaScript puro, sem etapa de compilação. Inclui catálogo pesquisável, detalhe do filme, avaliações, comentários, diário pessoal, listas e autenticação.
+Interface web responsiva, feita em JavaScript puro, sem etapa de compilação. Inclui catálogo, detalhe do filme, avaliações, comentários, diário pessoal com estatísticas, listas e autenticação.
+
+O aplicativo de celular (React Native) fica na pasta [`../mobile`](../mobile).
 
 ## Executar
 
@@ -18,13 +20,5 @@ $env:PORT = "5173"
 node server.mjs
 ```
 
-Para abrir no celular durante o desenvolvimento, conecte o celular à mesma rede do computador e acesse o endereço IP local do computador na porta 5173. O firewall precisa permitir essa conexão.
 
-## Recursos de interface
-
-- Barra de navegação inferior no celular e navegação superior em telas maiores.
-- Catálogo em cartões com busca por título.
-- Páginas adaptadas para o registro de avaliações, diário e listas.
-- Campos dimensionados para toque, áreas seguras do celular e preferência por movimento reduzido.
-
-O app precisa do backend e do banco de dados configurados; consulte o README da raiz do projeto.
+O site precisa do backend e do banco de dados configurados; consulte o README da raiz do projeto.
