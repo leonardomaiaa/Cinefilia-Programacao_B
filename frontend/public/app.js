@@ -9,10 +9,10 @@ const store = {
 };
 
 async function api(path, { method = "GET", body } = {}) {
-  const headers = {};
-  if (body) headers["Content-Type"] = "application/json";
+  const headers = {}, isForm = body instanceof FormData; // FormData: o navegador define o Content-Type (multipart)
+  if (body && !isForm) headers["Content-Type"] = "application/json";
   if (store.token) headers.Authorization = "Bearer " + store.token;
-  const res = await fetch((window.CINEFILIA_API_ORIGIN || "") + "/api" + path, { method, headers, body: body && JSON.stringify(body) });
+  const res = await fetch("/api" + path, { method, headers, body: isForm ? body : body && JSON.stringify(body) });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     // O backend responde { error: { message } } e, no middleware de auth, { message }
@@ -32,7 +32,7 @@ function toast(msg) {
 const fmtDate = (d) => (d ? d.split("-").reverse().join("/") : "");
 const stars = (n) => "★".repeat(n) + "☆".repeat(5 - n);
 const poster = (m, cls = "") => m.poster_url
-  ? `<img class="poster ${cls}" src="${esc(m.poster_url.startsWith("/uploads/") ? (window.CINEFILIA_API_ORIGIN || "") + m.poster_url : m.poster_url)}" alt="${esc(m.title)}" loading="lazy">`
+  ? `<img class="poster ${cls}" src="${esc(m.poster_url)}" alt="${esc(m.title)}" loading="lazy">`
   : `<div class="poster ${cls}">${esc(m.title)}</div>`;
 // Pôster quebrado (ex.: links de exemplo do seed) vira um cartaz de texto
 document.addEventListener("error", (e) => {
@@ -45,11 +45,11 @@ document.addEventListener("error", (e) => {
 
 function renderNav() {
   const u = store.user, here = location.hash || "#/";
-  const a = (h, t) => `<a href="${h}" class="${(h === "#/" ? here === "#/" : here.startsWith(h)) ? "on" : ""}">${t}</a>`;
+  const a = (h, t) => `<a href="${h}" class="${here.startsWith(h) && h !== "#/" ? "on" : ""}">${t}</a>`;
   $("#nav").innerHTML = a("#/", "Filmes") + (u
-    ? a("#/diario", "Diário") + a("#/listas", "Listas") +
-      `<span class="nav-user">${esc(u.name)}${u.is_admin ? " · admin" : ""}</span><button class="btn link" data-act="logout">Sair</button>`
-    : a("#/entrar", "Entrar") + a("#/cadastro", "Criar conta"));
+    ? a("#/diario", "Meu diário") + a("#/listas", "Listas") +
+      `<span class="mu sm">${esc(u.name)}${u.is_admin ? " (admin)" : ""}</span><button class="btn link" data-act="logout">Sair</button>`
+    : a("#/entrar", "Entrar") + `<a class="btn" href="#/cadastro">Criar conta</a>`);
 }
 
 const reviewCard = (r, { showMovie = false } = {}) => {
@@ -71,21 +71,18 @@ const views = {
   async home() {
     const [movies, reviews] = await Promise.all([api("/movies"), api("/reviews?limit=8")]);
     const admin = store.user?.is_admin;
-    const featured = movies[0];
-    return `<section class="hero"><div class="hero-copy"><p class="eyebrow">Seu cinema, do seu jeito</p><h1>Todo filme deixa uma história.</h1>
-      <p>Registre o que assistiu, dê uma nota e guarde o que sentiu. Um diário para acompanhar sua vida pelo cinema.</p>
-      <a class="btn" href="${store.user ? "#/diario" : "#/cadastro"}">${store.user ? "Abrir meu diário" : "Começar meu diário"} <span aria-hidden="true">↗</span></a></div>
-      <div class="hero-art"><div class="hero-note"><span>Filme em destaque</span><b>${featured ? esc(featured.title) : "Uma boa história começa aqui"}</b><span>${featured?.release_year ?? "Explore o catálogo"}</span></div></div></section>
+    return `<section class="hero"><h1>Seu diário de cinema</h1>
+      <p>Registre o que assistiu, dê uma nota e guarde o que sentiu.</p></section>
       ${admin ? `<details class="card"><summary>Cadastrar filme</summary><form data-form="movie-new">
         <label>ID no TMDB</label><input name="tmdb_id" type="number" required>
         <label>Título</label><input name="title" required>
         <label>Ano de lançamento</label><input name="release_year" type="number" required>
         <label>Link do pôster (opcional)</label><input name="poster_url" type="url">
         <p class="err"></p><button class="btn">Cadastrar filme</button></form></details>` : ""}
-      <div class="section-head"><h2>Explore filmes</h2>${movies.length ? `<label class="searchbox"><input id="movie-search" type="search" placeholder="Buscar no catálogo" aria-label="Buscar filmes"></label>` : ""}</div>
-      ${movies.length ? `<div class="grid" id="movie-grid">${movies.map((m) => `<a class="mv" data-title="${esc(m.title.toLocaleLowerCase("pt-BR"))}" href="#/filmes/${m.id}">${poster(m)}<h3>${esc(m.title)}</h3><span class="movie-year">${m.release_year ?? ""}</span></a>`).join("")}</div><p class="mu" id="no-movies" hidden>Nenhum filme encontrado.</p>` : `<p class="mu">Nenhum filme cadastrado ainda.</p>`}
-      <div class="section-head"><h2>Da comunidade</h2><span class="mu sm">Avaliações recentes</span></div>
-      ${reviews.length ? `<div class="review-list">${reviews.map((r) => reviewCard(r, { showMovie: true })).join("")}</div>` : `<p class="mu">Ainda não há avaliações.</p>`}`;
+      <h2>Filmes</h2>
+      ${movies.length ? `<div class="grid">${movies.map((m) => `<a class="mv" href="#/filmes/${m.id}">${poster(m)}<h3>${esc(m.title)}</h3><span class="mu sm">${m.release_year ?? ""}</span></a>`).join("")}</div>` : `<p class="mu">Nenhum filme cadastrado ainda.</p>`}
+      <h2>Últimas avaliações</h2>
+      ${reviews.length ? reviews.map((r) => reviewCard(r, { showMovie: true })).join("") : `<p class="mu">Ainda não há avaliações.</p>`}`;
   },
 
   async movie(id) {
@@ -96,7 +93,11 @@ const views = {
     return `<div class="detail">${poster(m)}<div><h1>${esc(m.title)}</h1>
       <p class="mu">${m.release_year ?? ""}${avg ? ` · nota média <span class="rate">${avg}★</span> (${reviews.length})` : ""}</p>
       ${u && lists.length ? `<form class="row" data-form="add-to-list" data-movie="${m.id}"><select name="list" style="width:auto" aria-label="Lista">${lists.map((l) => `<option value="${l.id}">${esc(l.name)}</option>`).join("")}</select><button class="btn ghost">Adicionar à lista</button></form>` : ""}
-      ${u?.is_admin ? `<p><button class="btn link" data-act="del-movie" data-id="${m.id}">Excluir filme</button></p>` : ""}</div></div>
+      ${u?.is_admin ? `<form class="row" data-form="poster-upload" data-movie="${m.id}" style="margin-top:1rem">
+          <input type="file" name="poster" accept="image/jpeg,image/png,image/webp" required aria-label="Imagem do pôster" style="width:auto;flex:1;min-width:0">
+          <button class="btn ghost">Enviar pôster</button></form><p class="err"></p>
+        <p>${m.poster_url ? `<button class="btn link" data-act="del-poster" data-id="${m.id}">Remover pôster</button>` : ""}
+        <button class="btn link" data-act="del-movie" data-id="${m.id}">Excluir filme</button></p>` : ""}</div></div>
       <h2>Minha avaliação</h2>
       ${u ? `<form class="card" data-form="review-new" data-movie="${m.id}">
         <div class="stars" role="radiogroup" aria-label="Nota">${[5, 4, 3, 2, 1].map((n) => `<input type="radio" name="rating" id="s${n}" value="${n}"><label for="s${n}" title="${n}">★</label>`).join("")}</div>
@@ -110,17 +111,20 @@ const views = {
 
   async diary() {
     const u = store.user; if (!u) return redirect("#/entrar");
-    const [reviews, stats] = await Promise.all([
-      api("/reviews?user_id=" + u.id + "&limit=100"),
-      api("/reviews/statistics"),
-    ]);
-    const avg = stats.average === null ? "–" : stats.average.toLocaleString("pt-BR");
-    const positive = stats.positivePercentage === null ? "–" : stats.positivePercentage.toLocaleString("pt-BR") + "%";
+    const [reviews, st] = await Promise.all([api("/reviews?user_id=" + u.id + "&limit=100"), api(`/users/${u.id}/stats`)]);
     const groups = {};
     reviews.forEach((r) => { const k = (r.watched_date || "").slice(0, 7); (groups[k] ||= []).push(r); });
+    const monthName = (k) => new Date(k + "-15").toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+    const maxDist = Math.max(1, ...Object.values(st.rating_distribution)), maxMonth = Math.max(1, ...st.reviews_per_month.map((m) => m.count));
+    const bar = (label, n, max) => `<div class="bar"><span>${label}</span><i><u style="width:${(n / max) * 100}%"></u></i><b>${n}</b></div>`;
+    const trend = { subindo: "subindo", caindo: "caindo", "estável": "estável", insuficiente: "poucos dados" }[st.rating_trend];
     return `<h1>Diário de ${esc(u.name)}</h1>
-      <div class="stats"><div><b>${stats.moviesCount}</b>filmes assistidos</div><div><b>${avg}</b>nota média</div><div><b>${positive}</b>notas positivas</div></div>
-      ${reviews.length ? Object.keys(groups).sort().reverse().map((k) => `<h2>${k ? new Date(k + "-15").toLocaleDateString("pt-BR", { month: "long", year: "numeric" }) : "Sem data"}</h2>${groups[k].map((r) => reviewCard(r, { showMovie: true })).join("")}`).join("")
+      <div class="stats"><div><b>${st.total_reviews}</b>filmes assistidos</div><div><b>${st.average_rating ?? "–"}</b>nota média</div>
+        <div><b class="tr">${trend}</b><span title="Média dos 3 últimos filmes comparada à dos anteriores (precisa de 4 avaliações)">tendência das notas</span></div></div>
+      ${st.favorite_movie ? `<p>Favorito: <a href="#/filmes/${st.favorite_movie.id}"><b>${esc(st.favorite_movie.title)}</b></a> <span class="rate">${stars(st.favorite_movie.rating)}</span></p>` : ""}
+      ${st.total_reviews ? `<div class="charts"><section class="card"><h3>Notas que você deu</h3>${[5, 4, 3, 2, 1].map((n) => bar(n + "★", st.rating_distribution[n], maxDist)).join("")}</section>
+        <section class="card"><h3>Filmes por mês</h3>${st.reviews_per_month.map((m) => bar(monthName(m.month).replace(" de ", " "), m.count, maxMonth)).join("")}</section></div>` : ""}
+      ${reviews.length ? Object.keys(groups).sort().reverse().map((k) => `<h2>${k ? monthName(k) : "Sem data"}</h2>${groups[k].map((r) => reviewCard(r, { showMovie: true })).join("")}`).join("")
         : `<p class="mu">Seu diário está vazio. <a href="#/">Escolha um filme</a> para fazer o primeiro registro.</p>`}`;
   },
 
@@ -186,6 +190,7 @@ const acts = {
   logout() { store.clear(); renderNav(); if (location.hash === "#/" || !location.hash) route(); else location.hash = "#/"; },
   async "del-review"(b) { if (!confirm("Excluir esta avaliação?")) return; await api("/reviews/" + b.dataset.id, { method: "DELETE" }); toast("Avaliação excluída"); route(); },
   async "del-movie"(b) { if (!confirm("Excluir este filme e suas avaliações?")) return; await api("/movies/" + b.dataset.id, { method: "DELETE" }); toast("Filme excluído"); location.hash = "#/"; },
+  async "del-poster"(b) { await api(`/movies/${b.dataset.id}/poster`, { method: "DELETE" }); toast("Pôster removido"); route(); },
   async "del-list"(b) { if (!confirm("Excluir esta lista?")) return; await api("/lists/" + b.dataset.id, { method: "DELETE" }); toast("Lista excluída"); location.hash = "#/listas"; },
   async "del-item"(b) { await api(`/lists/${b.dataset.list}/items/${b.dataset.id}`, { method: "DELETE" }); toast("Filme removido da lista"); route(); },
   async comments(b) {
@@ -219,6 +224,15 @@ const forms = {
     await api("/auth/register", { method: "POST", body: { name: f.name.value, email: f.email.value, password: f.password.value } });
     await doLogin(f.email.value, f.password.value); toast("Conta criada!"); location.hash = "#/";
   },
+  async "poster-upload"(f) {
+    const file = f.poster.files[0];
+    if (!file) throw new Error("Escolha uma imagem");
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) throw new Error("Use uma imagem JPEG, PNG ou WebP");
+    if (file.size > 5 * 1024 * 1024) throw new Error("A imagem deve ter no máximo 5 MB");
+    const data = new FormData(); data.append("poster", file);
+    await api(`/movies/${f.dataset.movie}/poster`, { method: "PUT", body: data });
+    toast("Pôster atualizado"); route();
+  },
   async "movie-new"(f) {
     await api("/movies", { method: "POST", body: { tmdb_id: +f.tmdb_id.value, title: f.title.value, release_year: +f.release_year.value, poster_url: f.poster_url.value || null } });
     toast("Filme cadastrado"); route();
@@ -249,14 +263,4 @@ document.addEventListener("submit", async (e) => {
   finally { btn.disabled = false; }
 });
 addEventListener("hashchange", route);
-document.addEventListener("input", (e) => {
-  if (e.target.id !== "movie-search") return;
-  const q = e.target.value.trim().toLocaleLowerCase("pt-BR");
-  let count = 0;
-  document.querySelectorAll("#movie-grid .mv").forEach((card) => {
-    const show = card.dataset.title.includes(q); card.hidden = !show; if (show) count++;
-  });
-  const empty = $("#no-movies"); if (empty) empty.hidden = count > 0;
-});
 route();
-

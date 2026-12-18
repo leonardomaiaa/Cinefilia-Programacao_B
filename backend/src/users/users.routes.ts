@@ -61,6 +61,44 @@ router.get("/api/users/:id", authenticateToken, usersController.getById);
 
 /**
  * @swagger
+ * /api/users/{id}/stats:
+ *   get:
+ *     summary: Estatísticas do diário do usuário (o próprio usuário ou um administrador)
+ *     description: >
+ *       Calculadas no servidor a partir das avaliações: média das notas, distribuição por nota,
+ *       filme favorito (maior nota; empate vai para o mais recente), avaliações por mês e
+ *       tendência (média dos 3 filmes mais recentes comparada à dos anteriores; diferença
+ *       acima de 0,3 = subindo/caindo; abaixo de 4 avaliações = insuficiente).
+ *     tags: [Users]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - $ref: '#/components/parameters/id'
+ *     responses:
+ *       200:
+ *         description: Estatísticas calculadas
+ *         content:
+ *           application/json:
+ *             example:
+ *               total_reviews: 5
+ *               average_rating: 4.2
+ *               rating_distribution: { "1": 0, "2": 0, "3": 1, "4": 2, "5": 2 }
+ *               favorite_movie: { id: 1, title: "A Origem", rating: 5 }
+ *               reviews_per_month: [{ month: "2026-08", count: 3 }, { month: "2026-09", count: 2 }]
+ *               rating_trend: "subindo"
+ *       400:
+ *         $ref: '#/components/responses/BadRequest'
+ *       401:
+ *         $ref: '#/components/responses/Unauthorized'
+ *       403:
+ *         $ref: '#/components/responses/Forbidden'
+ *       404:
+ *         $ref: '#/components/responses/NotFound'
+ */
+router.get("/api/users/:id/stats", authenticateToken, usersController.stats);
+
+/**
+ * @swagger
  * /api/users/{id}:
  *   put:
  *     summary: Atualiza um usuário (o próprio usuário ou um administrador)

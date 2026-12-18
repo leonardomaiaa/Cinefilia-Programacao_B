@@ -1,5 +1,6 @@
 import { pool } from "../db";
 import { User, UserWithPassword, AuthUser, UserUpdate } from "./users.entity";
+import { StatsReview } from "./stats";
 
 const PUBLIC_COLUMNS = "id, name, email, is_admin, created_at, updated_at";
 
@@ -108,4 +109,18 @@ export async function countAdmins() {
     );
 
     return result.rows[0].total as number;
+}
+
+/** Avaliações de um usuário (com título do filme), usadas no cálculo de estatísticas. */
+export async function findReviewsForStats(userId: number) {
+    const result = await pool.query(
+        `SELECT r.movie_id, m.title AS movie_title, r.rating,
+                to_char(r.watched_date, 'YYYY-MM-DD') AS watched_date
+         FROM reviews r
+         JOIN movies m ON m.id = r.movie_id
+         WHERE r.user_id = $1`,
+        [userId]
+    );
+
+    return result.rows as StatsReview[];
 }

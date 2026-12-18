@@ -98,3 +98,15 @@ export async function remove(req: Request, res: Response, next: NextFunction) {
         next(error);
     }
 }
+
+export async function stats(req: Request, res: Response, next: NextFunction) {
+    try {
+        const result = await usersService.stats(
+            getAuthUser(req),
+            parseId(req.params.id, "ID do usuário")
+        );
+        res.json(result);
+    } catch (error) {
+        next(error);
+    }
+}

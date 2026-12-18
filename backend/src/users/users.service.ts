@@ -2,6 +2,7 @@ import bcrypt from "bcryptjs";
 import { HttpError } from "../errors/httpError";
 import { AuthUser, UserUpdate } from "./users.entity";
 import * as usersRepository from "./users.repository";
+import { computeStats } from "./stats";
 import {
     parseEmail,
     parsePassword,
@@ -129,4 +130,17 @@ export async function remove(actor: AuthUser, id: number) {
     }
 
     await usersRepository.remove(id);
+}
+
+/** Estatísticas do diário do usuário (calculadas a partir das avaliações). */
+export async function stats(actor: AuthUser, id: number) {
+    assertCanManage(actor, id);
+
+    const user = await usersRepository.findById(id);
+
+    if (!user) {
+        throw new HttpError(404, "Usuário não encontrado");
+    }
+
+    return computeStats(await usersRepository.findReviewsForStats(id));
 }
